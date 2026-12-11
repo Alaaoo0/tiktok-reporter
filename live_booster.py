@@ -12,8 +12,8 @@ from selenium.common.exceptions import *
 
 LIVE_URL = os.getenv("LIVE_URL", "")
 DURATION_MIN = int(os.getenv("DURATION_MIN", "30"))
-TOTAL_VIEWERS = int(os.getenv("TOTAL_VIEWERS", "50")) # الهدف النهائي
-MAX_CONCURRENT = 5 # أقصى عدد يفتحوا مع بعض عشان التاب ما يعلق
+TOTAL_VIEWERS = int(os.getenv("TOTAL_VIEWERS", "50"))
+MAX_CONCURRENT = 2  # خفضناها لـ 2 عشان الأندرويد ما يقتل التطبيق
 COOKIES_DIR = "./cookies"
 PROXIES_FILE = "proxies.txt"
 
@@ -46,6 +46,14 @@ def build_driver(proxy=None):
     opts.add_argument("--no-sandbox")
     opts.add_argument("--disable-dev-shm-usage")
     opts.add_argument("--disable-gpu")
+    
+    # --- أوامر لتخفيف الرام ---
+    opts.add_argument("--single-process") # يخلي كروم يستخدم عملية وحدة
+    opts.add_argument("--js-flags=--max-old-space-size=128") # يحدد الرام تبع الجافاسكربت
+    opts.add_argument("--disable-extensions")
+    opts.add_argument("--disable-background-networking")
+    # ---------------------------
+
     opts.add_argument("--window-size=412,915")
     opts.add_argument("--lang=" + LANG)
     opts.add_argument("--user-data-dir=" + os.path.join(os.environ.get("TMPDIR", "/tmp"), "chrome-" + str(random.randint(100000,999999))))
@@ -177,7 +185,6 @@ def main():
     started = 0
     with ThreadPoolExecutor(max_workers=MAX_CONCURRENT) as ex:
         for i in range(TOTAL_VIEWERS):
-            # استنى لحد ما يفضى مكان
             while active_count >= MAX_CONCURRENT:
                 time.sleep(2)
                 
@@ -190,7 +197,6 @@ def main():
             ex.submit(viewer, cookie, proxy, DURATION_MIN, LIVE_URL, i + 1)
             started += 1
             
-            # فواصل عشوائية بين كل مشاهد (بين 10 و 30 ثانية)
             time.sleep(random.uniform(10, 30))
 
     print("\n[done] all viewers finished")
