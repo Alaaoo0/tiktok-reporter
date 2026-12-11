@@ -1,0 +1,6 @@
+# one URL per line — profile or live
+# lines starting with # are ignored (comments)
+# example:
+# https://www.tiktok.com/@username1
+# https://www.tiktok.com/@username2/live
+# https://www.tiktok.com/@username3

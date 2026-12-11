@@ -8,13 +8,13 @@ from selenium.common.exceptions import (
     TimeoutException, NoSuchElementException, ElementClickInterceptedException
 )
 
-TARGET_URL    = os.getenv("TARGET_URL",    "")
-TARGET_LIVE   = os.getenv("TARGET_LIVE",   "")
-REPORT_MODE   = os.getenv("REPORT_MODE",   "profile")
-REPORT_REASON = os.getenv("REPORT_REASON", "fake")
+TARGETS_FILE  = "targets.txt"
 COOKIES_DIR   = "./cookies"
+REPORT_REASON = os.getenv("REPORT_REASON", "fake")
 DELAY_MIN = int(os.getenv("DELAY_MIN", "60"))
 DELAY_MAX = int(os.getenv("DELAY_MAX", "240"))
+TARGET_DELAY_MIN = int(os.getenv("TARGET_DELAY_MIN", "8"))
+TARGET_DELAY_MAX = int(os.getenv("TARGET_DELAY_MAX", "20"))
 HEADLESS  = os.getenv("HEADLESS", "1") == "1"
 
 REASON_LABELS = {
@@ -27,6 +27,20 @@ REASON_LABELS = {
     "drugs":      ["Drugs","Controlled substances","مخدرات"],
     "minor":      ["Under 13","Minor safety","سلامة القاصرين"],
 }
+
+def load_targets():
+    if not os.path.isfile(TARGETS_FILE):
+        print(f"[x] {TARGETS_FILE} missing"); return []
+    out = []
+    with open(TARGETS_FILE, "r", encoding="utf-8") as f:
+        for raw in f:
+            s = raw.strip()
+            if not s or s.startswith("#"): continue
+            out.append(s)
+    return out
+
+def is_live_url(url):
+    return "/live" in url.split("?")[0].split("#")[0]
 
 def build_driver():
     opts = Options()
@@ -87,7 +101,7 @@ def pick_reason_in_modal(driver):
     time.sleep(random.uniform(1.5, 3))
     reason = find_by_labels(driver, labels)
     if not reason:
-        print(f"  [!] reason '{REPORT_REASON}' not found"); return False
+        print(f"    [!] reason '{REPORT_REASON}' not found"); return False
     safe_click(driver, reason)
     time.sleep(random.uniform(1.5, 2.5))
     submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next",
@@ -97,74 +111,85 @@ def pick_reason_in_modal(driver):
         time.sleep(random.uniform(1.5, 3))
     return True
 
-def report_profile(driver):
-    driver.get(TARGET_URL)
+def report_profile(driver, url):
+    driver.get(url)
     time.sleep(random.uniform(3, 6))
     menu = find_by_labels(driver, ["More","Share","More options","المزيد","مشاركة"])
     if not menu:
         try: menu = driver.find_element(By.CSS_SELECTOR,
               "[data-e2e='share-icon'], [data-e2e='more-icon']")
         except NoSuchElementException:
-            print("  [!] profile menu not found"); return False
+            print("    [!] profile menu not found"); return False
     safe_click(driver, menu)
     time.sleep(random.uniform(1.5, 3))
     btn = find_by_labels(driver, ["Report","Report account","إبلاغ","الإبلاغ عن الحساب"])
     if not btn:
-        print("  [!] report button not found"); return False
+        print("    [!] report button not found"); return False
     safe_click(driver, btn)
-    if pick_reason_in_modal(driver):
-        print("  [OK] profile report submitted"); return True
-    return False
+    return pick_reason_in_modal(driver)
 
-def report_live(driver):
-    driver.get(TARGET_LIVE)
+def report_live(driver, url):
+    driver.get(url)
     time.sleep(random.uniform(4, 7))
     menu = find_by_labels(driver, ["More","More options","المزيد"])
     if not menu:
         try: menu = driver.find_element(By.CSS_SELECTOR,
               "[data-e2e='live-more-btn'], [data-e2e='more-icon']")
         except NoSuchElementException:
-            print("  [!] live menu not found"); return False
+            print("    [!] live menu not found"); return False
     safe_click(driver, menu)
     time.sleep(random.uniform(1.5, 3))
     btn = find_by_labels(driver, ["Report","Report live","إبلاغ","الإبلاغ عن البث"])
     if not btn:
-        print("  [!] live report button not found"); return False
+        print("    [!] live report button not found"); return False
     safe_click(driver, btn)
-    if pick_reason_in_modal(driver):
-        print("  [OK] live report submitted"); return True
-    return False
+    return pick_reason_in_modal(driver)
 
-def run_account(driver, fname, stats):
+def run_account(driver, fname, targets, stats):
     load_cookies(driver, fname)
     if not is_logged_in(driver):
-        print("  [!] session invalid — skipping"); return
-    if REPORT_MODE in ("profile","both"):
-        if report_profile(driver): stats["profile"] += 1
-        time.sleep(random.uniform(4, 8))
-    if REPORT_MODE in ("live","both"):
-        if report_live(driver): stats["live"] += 1
+        print("  [!] session invalid — skipping account"); return
+    for j, url in enumerate(targets, 1):
+        kind = "live" if is_live_url(url) else "profile"
+        print(f"  [{j}/{len(targets)}] {kind} -> {url}")
+        try:
+            ok = report_live(driver, url) if kind == "live" else report_profile(driver, url)
+            if ok:
+                stats[kind] += 1
+                print(f"    [OK]")
+            else:
+                print(f"    [FAIL]")
+        except Exception as e:
+            print(f"    [ERR] {e}")
+        if j < len(targets):
+            w = random.uniform(TARGET_DELAY_MIN, TARGET_DELAY_MAX)
+            print(f"    [~] next in {w:.0f}s"); time.sleep(w)
 
 def main():
-    if not TARGET_URL:
-        print("[x] TARGET_URL not set"); sys.exit(1)
+    targets = load_targets()
+    if not targets:
+        print(f"[x] no targets in {TARGETS_FILE}"); sys.exit(1)
     if not os.path.isdir(COOKIES_DIR):
-        print(f"[x] cookies dir '{COOKIES_DIR}' missing"); sys.exit(1)
+        print(f"[x] {COOKIES_DIR} missing"); sys.exit(1)
     files = [f for f in os.listdir(COOKIES_DIR) if f.endswith(".json")]
     if not files:
         print("[x] no cookie files"); sys.exit(1)
-    print(f"[*] {len(files)} account(s) mode={REPORT_MODE} reason={REPORT_REASON}")
+
+    print(f"[*] {len(files)} account(s) × {len(targets)} target(s), reason={REPORT_REASON}")
     stats = {"profile": 0, "live": 0}
+
     for i, fname in enumerate(files, 1):
-        print(f"\n[{i}/{len(files)}] {fname}")
+        print(f"\n=== account {i}/{len(files)}: {fname} ===")
         d = build_driver()
-        try: run_account(d, os.path.join(COOKIES_DIR, fname), stats)
+        try: run_account(d, os.path.join(COOKIES_DIR, fname), targets, stats)
         except Exception as e: print(f"  [x] {e}")
         finally: d.quit()
         if i < len(files):
             wait = random.uniform(DELAY_MIN, DELAY_MAX)
-            print(f"  [~] sleeping {wait:.0f}s"); time.sleep(wait)
-    print(f"\n[done] profile={stats['profile']} live={stats['live']} / {len(files)}")
+            print(f"  [~] next account in {wait:.0f}s"); time.sleep(wait)
+
+    print(f"\n[done] profile_ok={stats['profile']} live_ok={stats['live']}")
+    print(f"        reports attempted = {len(files)*len(targets)}")
 
 if __name__ == "__main__":
     main()
