@@ -1,4 +1,5 @@
 import json, time, random, os, sys
+import subprocess
 import undetected_chromedriver as uc
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
@@ -46,8 +47,16 @@ def build_driver():
     options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                          "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
     
-    # Use undetected-chromedriver to bypass TikTok's bot detection
-    d = uc.Chrome(options=options, use_subprocess=True)
+    # Detect Chrome version to prevent driver mismatch
+    try:
+        chrome_ver = subprocess.check_output(["google-chrome", "--version"]).decode("utf-8")
+        ver_num = int(chrome_ver.split(" ")[2].split(".")[0])
+        print(f"[*] Detected Chrome version: {ver_num}")
+    except Exception as e:
+        print(f"[!] Could not detect Chrome version, defaulting to 158. ({e})")
+        ver_num = 158
+        
+    d = uc.Chrome(options=options, version_main=ver_num, use_subprocess=True)
     return d
 
 def load_cookies(driver, path):
@@ -141,11 +150,10 @@ def run_account(driver, fname, targets, stats):
     if not is_logged_in(driver):
         print("  [!] session invalid — skipping account"); return
     for j, url in enumerate(targets, 1):
-        kind = "profile"
-        print(f"  [{j}/{len(targets)}] {kind} -> {url}")
+        print(f"  [{j}/{len(targets)}] profile -> {url}")
         try:
             ok = report_profile(driver, url)
-            if ok: stats[kind] += 1; print("    [OK]")
+            if ok: stats["profile"] += 1; print("    [OK]")
             else:  print("    [FAIL]")
         except Exception as e: print(f"    [ERR] {e}")
         if j < len(targets):
