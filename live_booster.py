@@ -2,6 +2,15 @@ import json, time, random, os, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import subprocess
 import undetected_chromedriver as uc
+
+# --- TERMUX FIX FOR PATCHER ERROR ---
+import platform
+try:
+    if not hasattr(uc.Patcher, 'platform_name'):
+        uc.Patcher.platform_name = "linux64"
+except: pass
+# ------------------------------------
+
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
@@ -34,10 +43,7 @@ def detect_chrome_version():
         out = subprocess.check_output(["chromium", "--version"]).decode()
         return int(out.split(" ")[2].split(".")[0])
     except:
-        try:
-            out = subprocess.check_output(["google-chrome", "--version"]).decode()
-            return int(out.split(" ")[2].split(".")[0])
-        except: return 158
+        return 158
 
 def build_driver(proxy=None):
     options = uc.ChromeOptions()
@@ -55,7 +61,8 @@ def build_driver(proxy=None):
         options.add_argument("--proxy-server=" + proxy)
     
     ver = detect_chrome_version()
-    d = uc.Chrome(options=options, version_main=ver, use_subprocess=True)
+    # Pass the binary location for Termux
+    d = uc.Chrome(options=options, version_main=ver, use_subprocess=True, browser_executable_path="/data/data/com.termux/files/usr/bin/chromium")
     
     try:
         d.execute_cdp_cmd("Emulation.setTimezoneOverride", {"timezoneId": TZ})
@@ -87,9 +94,7 @@ def is_logged_in(driver):
     except: return False
 
 def do_like(driver, tag):
-    # Try different selectors for the like button
     try:
-        # Standard live like button
         btn = driver.find_element(By.CSS_SELECTOR, "[data-e2e='live-like-btn'], [data-e2e='like-button']")
         for _ in range(random.randint(3, 8)):
             btn.click()
@@ -97,7 +102,6 @@ def do_like(driver, tag):
         print(f"{tag} liked ❤️")
     except:
         try:
-            # Fallback: click on the screen (TikTok live likes by tapping)
             video = driver.find_element(By.TAG_NAME, "video")
             for _ in range(random.randint(3, 5)):
                 driver.execute_script("arguments[0].dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))", video)
@@ -146,17 +150,12 @@ def viewer(cookie_file, proxy, duration_min, live_url, idx, delay):
         
         while time.time() - start < duration_min * 60:
             now = time.time()
-            
-            # Like every 20-50 seconds
             if now - last_like > random.uniform(20, 50):
                 do_like(driver, tag)
                 last_like = now
-                
-            # Comment every 2-5 minutes
             if now - last_comment > random.uniform(120, 300):
                 do_comment(driver, tag)
                 last_comment = now
-                
             time.sleep(random.uniform(5, 12))
             
         print(f"{tag} finished after {duration_min}min")
