@@ -20,29 +20,35 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: browser-actions/setup-chrome@v1
-        with:
-          chrome-version: stable
-      - run: |
+
+      - name: Install deps
+        run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: restore cookies
+
+      - name: Restore cookies
         env:
           CK1: ${{ secrets.COOKIES_ACCOUNT1 }}
           CK2: ${{ secrets.COOKIES_ACCOUNT2 }}
           CK3: ${{ secrets.COOKIES_ACCOUNT3 }}
         run: |
           mkdir -p cookies
-          [ -n "$CK1" ] && echo "$CK1" > cookies/account1.json
-          [ -n "$CK2" ] && echo "$CK2" > cookies/account2.json
-          [ -n "$CK3" ] && echo "$CK3" > cookies/account3.json
-      - name: run
+          if [ -n "$CK1" ]; then echo "$CK1" > cookies/account1.json; fi
+          if [ -n "$CK2" ]; then echo "$CK2" > cookies/account2.json; fi
+          if [ -n "$CK3" ]; then echo "$CK3" > cookies/account3.json; fi
+          ls -la cookies/ # عشان نتأكد إن الملفات انحطت
+
+      - name: Run reporter
         env:
           ONLY_URL: ${{ inputs.only_url }}
           REPORT_REASON: ${{ inputs.report_reason || vars.REPORT_REASON || 'fake' }}
         run: python tiktok_reporter.py
-      - if: always()
+
+      - name: Cleanup
+        if: always()
         run: rm -rf cookies
