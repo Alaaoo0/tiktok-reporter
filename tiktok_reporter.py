@@ -14,7 +14,6 @@ REPORT_REASON = os.getenv("REPORT_REASON", "fake")
 ONLY_URL      = os.getenv("ONLY_URL", "").strip()
 HEADLESS      = os.getenv("HEADLESS", "1") == "1"
 
-# Updated based on the Arabic UI screenshot
 REASON_LABELS = {
     "fake":       ["التظاهر بأنك شخص آخر", "انتحال شخصية", "حساب مزيف", "Fake account", "Impersonation", "Fake"],
     "minor":      ["قد يكون المستخدم غير المستخدم أقل من 13 عاما", "سلامة الأطفال", "Under 13", "Minor safety"],
@@ -25,20 +24,7 @@ REASON_LABELS = {
     "spam":       ["محتوى مضلل أو من إنتاج الذكاء الاصطناعي", "Spam", "Scam", "محتوى مزعج", "احتيال"],
     "drugs":      ["المخدرات", "Drugs", "Controlled substances", "مخدرات"],
     "self_harm":  ["الانتحار وإيذاء النفس", "Suicide", "Self-harm"],
-    "more":       ["المزيد من الأسباب", "More reasons"]
 }
-
-def load_targets():
-    if not os.path.isfile(TARGETS_FILE): return []
-    out = []
-    with open(TARGETS_FILE, "r", encoding="utf-8") as f:
-        for raw in f:
-            s = raw.strip()
-            if s and not s.startswith("#"): out.append(s)
-    return out
-
-def is_live_url(url):
-    return "/live" in url.split("?")[0].split("#")[0]
 
 def build_driver():
     opts = Options()
@@ -82,11 +68,17 @@ def is_logged_in(driver):
     except TimeoutException: return False
 
 def safe_click(driver, elem):
-    try: elem.click()
-    except Exception: driver.execute_script("arguments[0].click();", elem)
+    try:
+        elem.click()
+    except Exception:
+        try:
+            driver.execute_script("arguments[0].click();", elem)
+        except Exception:
+            driver.execute_script("arguments[0].dispatchEvent(new MouseEvent('click', {bubbles: true}));", elem)
 
 def find_by_labels(driver, labels):
     for label in labels:
+        # Exact text or aria-label
         for xp in [f"//*[@aria-label='{label}' or @title='{label}']",
                    f"//*[normalize-space(text())='{label}']",
                    f"//*[contains(text(), '{label}')]"]:
@@ -98,25 +90,38 @@ def pick_reason_in_modal(driver):
     labels = REASON_LABELS.get(REPORT_REASON, [REPORT_REASON])
     time.sleep(random.uniform(2, 4))
     
-    try:
-        WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), 'Report') or contains(text(), 'إبلاغ') or contains(text(), 'تبلغ')]")))
-    except TimeoutException:
-        print("    [!] modal did not open in time")
-        return False
-
     reason = find_by_labels(driver, labels)
     if not reason:
         print(f"    [!] reason '{REPORT_REASON}' not found")
+        print("    [DEBUG] Trying to find any dialog or modal...")
+        try:
+            # Check if dialog exists
+            dialogs = driver.find_elements(By.XPATH, "//div[@role='dialog' or contains(@class, 'Modal')]")
+            if dialogs:
+                print(f"    Found {len(dialogs)} dialog elements.")
+                for d in dialogs:
+                    print("    --- DIALOG TEXT ---")
+                    print(d.text)
+                    print("    -------------------")
+            else:
+                print("    [!] No dialogs found. Did the report menu open?")
+                print("    [DEBUG] Last 500 chars of page body:")
+                print(driver.find_element(By.TAG_NAME, 'body').text[-500:])
+        except Exception as e:
+            print(f"    [DEBUG] Error inspecting DOM: {e}")
         return False
         
+    print(f"    [+] Found reason label: {reason.text}")
     safe_click(driver, reason)
     time.sleep(random.uniform(1.5, 3))
     
-    # Might need a second step in some flows
     submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next","إرسال","تم","إبلاغ","التالي"])
     if submit:
+        print(f"    [+] Found submit button: {submit.text}")
         safe_click(driver, submit)
         time.sleep(random.uniform(1.5, 3))
+    else:
+        print("    [!] Submit button not found after selecting reason.")
     return True
 
 def report_profile(driver, url):
@@ -132,14 +137,20 @@ def report_profile(driver, url):
         print("    [!] profile menu button not found")
         return False
         
+    print("    [+] Clicking menu button...")
     safe_click(driver, menu)
     time.sleep(random.uniform(2, 4))
     
     btn = find_by_labels(driver, ["Report","Report account","إبلاغ","الإبلاغ عن الحساب"])
     if not btn: 
         print("    [!] report button not found in dropdown")
+        try:
+            print("    [DEBUG] Dropdown text:")
+            print(driver.find_element(By.TAG_NAME, 'body').text[-300:])
+        except: pass
         return False
         
+    print("    [+] Clicking report button...")
     safe_click(driver, btn)
     return pick_reason_in_modal(driver)
 
@@ -164,7 +175,7 @@ def run_account(driver, fname, targets, stats):
     if not is_logged_in(driver):
         print("  [!] session invalid — skipping account"); return
     for j, url in enumerate(targets, 1):
-        kind = "live" if is_live_url(url) else "profile"
+        kind = "live" if "/live" in url else "profile"
         print(f"  [{j}/{len(targets)}] {kind} -> {url}")
         try:
             ok = report_live(driver, url) if kind == "live" else report_profile(driver, url)
