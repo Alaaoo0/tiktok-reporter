@@ -3,60 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>tiktok reporter</title>
+  <title>live booster</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#ff0050">
   <style>
-    body{font-family:system-ui;max-width:480px;margin:40px auto;
+    body{font-family:system-ui;max-width:480px;margin:20px auto;
          background:#0a0a0a;color:#eee;padding:20px}
-    h1{font-size:20px;margin:0 0 20px;font-weight:600}
+    h1{font-size:20px;margin:0 0 20px}
     label{display:block;font-size:12px;color:#888;margin:14px 0 6px;
           letter-spacing:.5px;text-transform:uppercase}
     input,select{width:100%;padding:12px;font-size:16px;background:#161616;
                  color:#eee;border:1px solid #2a2a2a;border-radius:8px;
                  box-sizing:border-box;-webkit-appearance:none;appearance:none}
     select{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23888' d='M6 8L0 0h12z'/></svg>");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px}
-    button{padding:14px 24px;font-size:16px;font-weight:500;background:#ff0050;
+    button{padding:16px;font-size:16px;font-weight:600;background:#ff0050;
            color:#fff;border:0;border-radius:8px;cursor:pointer;width:100%;margin-top:24px}
-    button:disabled{background:#333;cursor:not-allowed}
+    button:disabled{background:#333}
     #msg{margin-top:20px;font-size:14px;word-break:break-all;min-height:20px}
-    #msg a{color:#ff0050}
-    .ok{color:#4ade80}
-    .err{color:#ef4444}
+    .ok{color:#4ade80}.err{color:#ef4444}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   </style>
 </head>
 <body>
-  <h1>tiktok reporter</h1>
-  <label>target url</label>
+  <h1>live booster</h1>
+
+  <label>live url</label>
   <input id="url" placeholder="https://www.tiktok.com/@user/live" autocomplete="off">
-  <label>reason</label>
-  <select id="reason">
-    <option value="fake">fake</option>
-    <option value="spam">spam</option>
-    <option value="harassment">harassment</option>
-    <option value="hate">hate</option>
-    <option value="violence">violence</option>
-    <option value="nudity">nudity</option>
-    <option value="drugs">drugs</option>
-    <option value="minor">minor</option>
+
+  <div class="row">
+    <div>
+      <label>duration (min)</label>
+      <input id="duration" type="number" value="45" min="5" max="180">
+    </div>
+    <div>
+      <label>viewers</label>
+      <input id="viewers" type="number" value="3" min="1" max="7">
+    </div>
+  </div>
+
+  <label>target country</label>
+  <select id="country">
+    <option value="lb">Lebanon (this device)</option>
+    <option value="sa">Saudi Arabia</option>
+    <option value="ae">UAE</option>
+    <option value="eg">Egypt</option>
+    <option value="kw">Kuwait</option>
+    <option value="tr">Turkey</option>
   </select>
-  <button id="run">run report</button>
+
+  <button id="run">start booster</button>
   <div id="msg"></div>
+
   <script>
-    const b=document.getElementById('run'),m=document.getElementById('msg');
-    b.onclick=async()=>{
-      const url=document.getElementById('url').value.trim();
-      const reason=document.getElementById('reason').value;
-      if(!url.startsWith('https://www.tiktok.com/')){m.className='err';m.textContent='invalid url';return}
-      b.disabled=true;m.className='';m.textContent='dispatching...';
-      try{
-        const r=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({url,reason})});
-        const j=await r.json();
-        if(j.ok){
+    const COUNTRIES = {
+      lb: { tz: "Asia/Beirut",    lang: "ar-LB", geo: "33.8938,35.5018" },
+      sa: { tz: "Asia/Riyadh",    lang: "ar-SA", geo: "24.7136,46.6753" },
+      ae: { tz: "Asia/Dubai",     lang: "ar-AE", geo: "25.2048,55.2708" },
+      eg: { tz: "Africa/Cairo",   lang: "ar-EG", geo: "30.0444,31.2357" },
+      kw: { tz: "Asia/Kuwait",    lang: "ar-KW", geo: "29.3759,47.9774" },
+      tr: { tz: "Europe/Istanbul",lang: "tr-TR", geo: "41.0082,28.9784" },
+    };
+
+    const b = document.getElementById('run'), m = document.getElementById('msg');
+    b.onclick = async () => {
+      const url = document.getElementById('url').value.trim();
+      const duration = document.getElementById('duration').value;
+      const viewers = document.getElementById('viewers').value;
+      const country = document.getElementById('country').value;
+      if (!url.startsWith('https://www.tiktok.com/')) {
+        m.className='err'; m.textContent='invalid url'; return;
+      }
+      const c = COUNTRIES[country];
+      b.disabled = true; m.className=''; m.textContent='sending...';
+      try {
+        const r = await fetch('/api/live-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            live_url: url, duration, viewers,
+            tz: c.tz, lang: c.lang, geo: c.geo,
+          }),
+        });
+        const j = await r.json();
+        if (j.ok) {
           m.className='ok';
-          m.innerHTML='dispatched ✓ <a href="https://github.com/'+j.owner+'/'+j.repo+'/actions" target="_blank">view on github</a>';
-        } else {m.className='err';m.textContent='error: '+(j.error||'unknown')}
-      }catch(e){m.className='err';m.textContent='network error'}
-      b.disabled=false;
+          m.textContent='✓ sent. tab will pick up in ~15-30s.';
+        } else {
+          m.className='err'; m.textContent='error: ' + (j.error||'unknown');
+        }
+      } catch (e) { m.className='err'; m.textContent='network error'; }
+      b.disabled = false;
     };
   </script>
 </body>

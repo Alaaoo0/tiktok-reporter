@@ -1,0 +1,9 @@
+{
+  "name": "live booster",
+  "short_name": "booster",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#ff0050",
+  "icons": []
+}
