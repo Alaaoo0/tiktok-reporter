@@ -15,12 +15,12 @@ ONLY_URL      = os.getenv("ONLY_URL", "").strip()
 HEADLESS      = os.getenv("HEADLESS", "1") == "1"
 
 REASON_LABELS = {
-    "fake":       ["Fake account","Impersonation","Fake","حساب مزيف","انتحال شخصية"],
-    "harassment": ["Harassment","Bullying","مضايقة","تنمّر"],
-    "hate":       ["Hate speech","Hate","خطاب كراهية"],
+    "fake":       ["Fake account","Impersonation","Fake","حساب مزيف","انتحال شخصية","حساب وهمي","مزيف"],
+    "harassment": ["Harassment","Bullying","مضايقة","تنمّر","تحرش"],
+    "hate":       ["Hate speech","Hate","خطاب كراهية","كراهية"],
     "violence":   ["Violence","Graphic content","عنف"],
-    "nudity":     ["Nudity","Sexual content","محتوى جنسي"],
-    "spam":       ["Spam","Scam","محتوى مزعج","احتيال"],
+    "nudity":     ["Nudity","Sexual content","محتوى جنسي","إباحي"],
+    "spam":       ["Spam","Scam","محتوى مزعج","احتيال","سبام"],
     "drugs":      ["Drugs","Controlled substances","مخدرات"],
     "minor":      ["Under 13","Minor safety","سلامة القاصرين"],
 }
@@ -95,18 +95,23 @@ def pick_reason_in_modal(driver):
     labels = REASON_LABELS.get(REPORT_REASON, [REPORT_REASON])
     time.sleep(random.uniform(2, 4))
     
-    # Wait for the modal to appear
     try:
         WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), 'Report') or contains(text(), 'إبلاغ')]")))
     except TimeoutException:
         print("    [!] modal did not open in time")
-        driver.save_screenshot("error_modal.png")
         return False
 
     reason = find_by_labels(driver, labels)
     if not reason:
         print(f"    [!] reason '{REPORT_REASON}' not found")
-        driver.save_screenshot("error_reason.png")
+        # Print text inside the dialog specifically
+        try:
+            modal = driver.find_element(By.CSS_SELECTOR, "[role='dialog'], .TUXModal")
+            print("    [DEBUG MODAL TEXT]:")
+            for line in modal.text.split("\n"):
+                if line.strip(): print(f"      -> {line.strip()}")
+        except Exception as e:
+            print(f"    [DEBUG] Could not find dialog element to dump text.")
         return False
         
     safe_click(driver, reason)
@@ -121,27 +126,22 @@ def pick_reason_in_modal(driver):
 def report_profile(driver, url):
     driver.get(url); time.sleep(random.uniform(4, 7))
     
-    # Try specific TikTok share button first
     menu = None
     try:
         menu = driver.find_element(By.CSS_SELECTOR, "[data-e2e='share-icon'], [data-e2e='more-icon']")
     except NoSuchElementException:
-        # Fallback to text
         menu = find_by_labels(driver, ["Share", "More", "مشاركة", "المزيد"])
         
     if not menu:
         print("    [!] profile menu button not found")
-        driver.save_screenshot("error_menu.png")
         return False
         
     safe_click(driver, menu)
     time.sleep(random.uniform(2, 4))
     
-    # After clicking share, click report
     btn = find_by_labels(driver, ["Report","Report account","إبلاغ","الإبلاغ عن الحساب"])
     if not btn: 
         print("    [!] report button not found in dropdown")
-        driver.save_screenshot("error_report_btn.png")
         return False
         
     safe_click(driver, btn)
@@ -154,13 +154,11 @@ def report_live(driver, url):
         try: menu = driver.find_element(By.CSS_SELECTOR, "[data-e2e='live-more-btn'], [data-e2e='more-icon']")
         except NoSuchElementException:
             print("    [!] live menu not found")
-            driver.save_screenshot("error_live_menu.png")
             return False
     safe_click(driver, menu); time.sleep(random.uniform(1.5, 3))
     btn = find_by_labels(driver, ["Report","Report live","إبلاغ","الإبلاغ عن البث"])
     if not btn: 
         print("    [!] live report button not found")
-        driver.save_screenshot("error_live_btn.png")
         return False
     safe_click(driver, btn)
     return pick_reason_in_modal(driver)
