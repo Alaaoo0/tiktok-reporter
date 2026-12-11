@@ -13,7 +13,7 @@ from selenium.common.exceptions import *
 LIVE_URL = os.getenv("LIVE_URL", "")
 DURATION_MIN = int(os.getenv("DURATION_MIN", "30"))
 TOTAL_VIEWERS = int(os.getenv("TOTAL_VIEWERS", "50"))
-MAX_CONCURRENT = 2  # خفضناها لـ 2 عشان الأندرويد ما يقتل التطبيق
+MAX_CONCURRENT = 2  # الحد الأقصى للمتصفحات المتزامنة
 COOKIES_DIR = "./cookies"
 PROXIES_FILE = "proxies.txt"
 
@@ -47,12 +47,14 @@ def build_driver(proxy=None):
     opts.add_argument("--disable-dev-shm-usage")
     opts.add_argument("--disable-gpu")
     
-    # --- أوامر لتخفيف الرام ---
-    opts.add_argument("--single-process") # يخلي كروم يستخدم عملية وحدة
-    opts.add_argument("--js-flags=--max-old-space-size=128") # يحدد الرام تبع الجافاسكربت
+    # أوامر آمنة لتخفيف الرام
+    opts.add_argument("--js-flags=--max-old-space-size=128")
     opts.add_argument("--disable-extensions")
     opts.add_argument("--disable-background-networking")
-    # ---------------------------
+    opts.add_argument("--disable-default-apps")
+    opts.add_argument("--disable-sync")
+    opts.add_argument("--metrics-recording-only")
+    opts.add_argument("--mute-audio")
 
     opts.add_argument("--window-size=412,915")
     opts.add_argument("--lang=" + LANG)
