@@ -44,7 +44,7 @@ def build_driver(proxy=None):
     opts.add_argument("--disable-gpu")
     opts.add_argument("--window-size=412,915")
     opts.add_argument("--lang=" + LANG)
-    opts.add_argument("--user-data-dir=/tmp/chrome-" + str(random.randint(100000,999999)))
+    opts.add_argument("--user-data-dir=" + os.path.join(os.environ.get("TMPDIR", "/tmp"), "chrome-" + str(random.randint(100000,999999))))
     opts.add_argument("--user-agent=Mozilla/5.0 (Linux; Android 14; SM-S928B) "
                       "AppleWebKit/537.36 (KHTML, like Gecko) "
                       "Chrome/131.0.0.0 Mobile Safari/537.36")
