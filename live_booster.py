@@ -22,8 +22,8 @@ LAT_LON = os.getenv("GEO_LOCATION", "33.8938,35.5018")
 COMMENTS = ["🔥", "❤️", "🔥🔥🔥", "nice", "حلو", "الله يعطيك العافية", "go go go", "👏", "💯", "استمر", "روعة"]
 
 # hardcoded termux paths
-CHROME_BIN  = "/data/data/com.termux/files/usr/bin/chromium"
-DRIVER_BIN  = "/data/data/com.termux/files/usr/bin/chromedriver"
+CHROME_BIN  = "/data/data/com.termux/files/usr/lib/chromium/chrome"
+DRIVER_BIN  = "/data/data/com.termux/files/usr/lib/chromium/chromedriver"
 
 def load_proxies():
     if not os.path.isfile(PROXIES_FILE): return []
