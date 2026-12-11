@@ -2,6 +2,15 @@ name: TikTok Reporter
 
 on:
   workflow_dispatch:
+    inputs:
+      only_url:
+        description: "single url (empty = use targets.txt)"
+        required: false
+        default: ""
+      report_reason:
+        description: "fake | spam | harassment | hate | violence | nudity | drugs | minor"
+        required: false
+        default: "fake"
   schedule:
     - cron: "0 */6 * * *"
 
@@ -32,7 +41,8 @@ jobs:
           [ -n "$CK3" ] && echo "$CK3" > cookies/account3.json
       - name: run
         env:
-          REPORT_REASON: ${{ vars.REPORT_REASON }}
+          ONLY_URL: ${{ inputs.only_url }}
+          REPORT_REASON: ${{ inputs.report_reason || vars.REPORT_REASON || 'fake' }}
         run: python tiktok_reporter.py
       - if: always()
         run: rm -rf cookies
