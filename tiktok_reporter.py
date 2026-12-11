@@ -47,7 +47,6 @@ def build_driver():
     options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                          "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
     
-    # Detect Chrome version to prevent driver mismatch
     try:
         chrome_ver = subprocess.check_output(["google-chrome", "--version"]).decode("utf-8")
         ver_num = int(chrome_ver.split(" ")[2].split(".")[0])
@@ -104,6 +103,19 @@ def pick_reason_in_modal(driver):
     reason = find_by_labels(driver, labels)
     if not reason:
         print(f"    [!] reason '{REPORT_REASON}' not found")
+        print("    [DEBUG] Taking screenshot to debug...")
+        try:
+            driver.save_screenshot("debug_error.png")
+            print("    [+] Screenshot saved as debug_error.png")
+        except Exception as e:
+            print(f"    [!] Failed to save screenshot: {e}")
+            
+        try:
+            # Print visible text to see if captcha is there
+            body_text = driver.find_element(By.TAG_NAME, 'body').text
+            print("    [DEBUG] Page text snippet:")
+            print(body_text[:1000])
+        except Exception: pass
         return False
         
     print(f"    [+] Found reason label: {reason.text}")

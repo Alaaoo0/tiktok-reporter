@@ -41,13 +41,20 @@ jobs:
           if [ -n "$CK1" ]; then echo "$CK1" > cookies/account1.json; fi
           if [ -n "$CK2" ]; then echo "$CK2" > cookies/account2.json; fi
           if [ -n "$CK3" ]; then echo "$CK3" > cookies/account3.json; fi
-          ls -la cookies/ # عشان نتأكد إن الملفات انحطت
 
       - name: Run reporter
         env:
           ONLY_URL: ${{ inputs.only_url }}
           REPORT_REASON: ${{ inputs.report_reason || vars.REPORT_REASON || 'fake' }}
         run: python tiktok_reporter.py
+
+      - name: Upload Debug Screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-screenshot
+          path: debug_error.png
+          if-no-files-found: ignore
 
       - name: Cleanup
         if: always()
