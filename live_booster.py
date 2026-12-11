@@ -1,16 +1,9 @@
 import json, time, random, os, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import subprocess
-import undetected_chromedriver as uc
-
-# --- TERMUX FIX FOR PATCHER ERROR ---
-import platform
-try:
-    if not hasattr(uc.Patcher, 'platform_name'):
-        uc.Patcher.platform_name = "linux64"
-except: pass
-# ------------------------------------
-
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.support.ui import WebDriverWait
@@ -29,6 +22,9 @@ LAT_LON = os.getenv("GEO_LOCATION", "33.8938,35.5018")
 
 COMMENTS = ["🔥", "❤️", "🔥🔥🔥", "nice", "حلو", "الله يعطيك العافية", "go go go", "👏", "💯", "استمر", "روعة"]
 
+CHROME_BIN  = "/data/data/com.termux/files/usr/bin/chromium"
+DRIVER_BIN  = "/data/data/com.termux/files/usr/bin/chromedriver"
+
 def load_proxies():
     if not os.path.isfile(PROXIES_FILE): return []
     out = []
@@ -38,33 +34,31 @@ def load_proxies():
             if s and not s.startswith("#"): out.append(s)
     return out
 
-def detect_chrome_version():
-    try:
-        out = subprocess.check_output(["chromium", "--version"]).decode()
-        return int(out.split(" ")[2].split(".")[0])
-    except:
-        return 158
-
-def build_driver(proxy=None):
-    options = uc.ChromeOptions()
-    options.add_argument("--headless=new")
-    options.add_argument("--disable-blink-features=AutomationControlled")
-    options.add_argument("--no-sandbox")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--disable-gpu")
-    options.add_argument("--window-size=412,915")
-    options.add_argument("--lang=" + LANG)
-    options.add_argument("--user-agent=Mozilla/5.0 (Linux; Android 14; SM-S928B) "
-                         "AppleWebKit/537.36 (KHTML, like Gecko) "
-                         "Chrome/131.0.0.0 Mobile Safari/537.36")
+def build_driver(proxy=None, port=0):
+    opts = Options()
+    opts.binary_location = CHROME_BIN
+    opts.add_argument("--headless=new")
+    opts.add_argument("--disable-blink-features=AutomationControlled")
+    opts.add_argument("--no-sandbox")
+    opts.add_argument("--disable-dev-shm-usage")
+    opts.add_argument("--disable-gpu")
+    opts.add_argument("--window-size=412,915")
+    opts.add_argument("--lang=" + LANG)
+    opts.add_argument("--user-data-dir=/tmp/chrome-" + str(random.randint(100000,999999)))
+    opts.add_argument("--user-agent=Mozilla/5.0 (Linux; Android 14; SM-S928B) "
+                      "AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "Chrome/131.0.0.0 Mobile Safari/537.36")
+    opts.add_experimental_option("excludeSwitches", ["enable-automation"])
+    opts.add_experimental_option("useAutomationExtension", False)
     if proxy:
-        options.add_argument("--proxy-server=" + proxy)
-    
-    ver = detect_chrome_version()
-    # Pass the binary location for Termux
-    d = uc.Chrome(options=options, version_main=ver, use_subprocess=True, browser_executable_path="/data/data/com.termux/files/usr/bin/chromium")
+        opts.add_argument("--proxy-server=" + proxy)
+
+    service = Service(DRIVER_BIN)
+    d = webdriver.Chrome(service=service, options=opts)
     
     try:
+        d.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source":
+            "Object.defineProperty(navigator,'webdriver',{get:()=>undefined});"})
         d.execute_cdp_cmd("Emulation.setTimezoneOverride", {"timezoneId": TZ})
         if "," in LAT_LON:
             lat, lon = [float(x) for x in LAT_LON.split(",")]
@@ -75,7 +69,7 @@ def build_driver(proxy=None):
 
 def load_cookies(driver, path):
     driver.get("https://www.tiktok.com")
-    time.sleep(2)
+    time.sleep(3)
     with open(path) as f: cookies = json.load(f)
     for c in cookies:
         try:
@@ -84,11 +78,11 @@ def load_cookies(driver, path):
                               "path": c.get("path", "/")})
         except: pass
     driver.refresh()
-    time.sleep(2)
+    time.sleep(3)
 
 def is_logged_in(driver):
     try:
-        WebDriverWait(driver, 6).until(EC.presence_of_element_located(
+        WebDriverWait(driver, 8).until(EC.presence_of_element_located(
             (By.CSS_SELECTOR, "[data-e2e='profile-icon'], [data-e2e='top-avatar']")))
         return True
     except: return False
@@ -99,19 +93,19 @@ def do_like(driver, tag):
         for _ in range(random.randint(3, 8)):
             btn.click()
             time.sleep(random.uniform(0.1, 0.3))
-        print(f"{tag} liked ❤️")
+        print(f"{tag} liked")
     except:
         try:
             video = driver.find_element(By.TAG_NAME, "video")
             for _ in range(random.randint(3, 5)):
                 driver.execute_script("arguments[0].dispatchEvent(new MouseEvent('dblclick', {bubbles: true}))", video)
                 time.sleep(0.2)
-            print(f"{tag} liked (fallback) ❤️")
+            print(f"{tag} liked (fallback)")
         except: pass
 
 def do_comment(driver, tag):
     try:
-        inp = driver.find_element(By.CSS_SELECTOR, 
+        inp = driver.find_element(By.CSS_SELECTOR,
             "[data-e2e='comment-input'], div[contenteditable='true']")
         inp.click()
         time.sleep(random.uniform(0.5, 1.5))
