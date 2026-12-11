@@ -70,9 +70,12 @@
       const duration = document.getElementById('duration').value;
       const viewers = document.getElementById('viewers').value;
       const country = document.getElementById('country').value;
-      if (!url.startsWith('https://www.tiktok.com/')) {
+      
+      // Accepts both full and short tiktok URLs
+      if (!url.includes('tiktok.com')) {
         m.className='err'; m.textContent='invalid url'; return;
       }
+      
       const c = COUNTRIES[country];
       b.disabled = true; m.className=''; m.textContent='sending...';
       try {

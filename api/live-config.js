@@ -8,13 +8,20 @@ export default async function handler(req, res) {
   }
   const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
   const { live_url, duration, viewers, tz, lang, geo } = body;
-  if (!live_url || !live_url.startsWith("https://www.tiktok.com/")) {
+  
+  // Accept short URLs (vt.tiktok.com) and full URLs
+  if (!live_url || !live_url.includes("tiktok.com")) {
     return res.status(400).json({ error: "invalid tiktok url" });
   }
+  
+  // Cap viewers at 7 to prevent device crash
+  let v = parseInt(viewers) || 3;
+  if (v > 7) v = 7;
+
   const config = {
-    live_url,
+    live_url: live_url.trim(),
     duration:  parseInt(duration) || 30,
-    viewers:   parseInt(viewers)  || 3,
+    viewers:   v,
     tz:        tz   || "Asia/Beirut",
     lang:      lang || "ar-LB",
     geo:       geo  || "33.8938,35.5018",
