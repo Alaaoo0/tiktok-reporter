@@ -1,6 +1,5 @@
 import json, time, random, os, sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import subprocess
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
@@ -22,6 +21,7 @@ LAT_LON = os.getenv("GEO_LOCATION", "33.8938,35.5018")
 
 COMMENTS = ["🔥", "❤️", "🔥🔥🔥", "nice", "حلو", "الله يعطيك العافية", "go go go", "👏", "💯", "استمر", "روعة"]
 
+# hardcoded termux paths
 CHROME_BIN  = "/data/data/com.termux/files/usr/bin/chromium"
 DRIVER_BIN  = "/data/data/com.termux/files/usr/bin/chromedriver"
 
@@ -34,7 +34,7 @@ def load_proxies():
             if s and not s.startswith("#"): out.append(s)
     return out
 
-def build_driver(proxy=None, port=0):
+def build_driver(proxy=None):
     opts = Options()
     opts.binary_location = CHROME_BIN
     opts.add_argument("--headless=new")
