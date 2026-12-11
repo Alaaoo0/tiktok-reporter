@@ -1,0 +1,170 @@
+import json, time, random, os, sys
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.common.exceptions import (
+    TimeoutException, NoSuchElementException, ElementClickInterceptedException
+)
+
+TARGET_URL    = os.getenv("TARGET_URL",    "")
+TARGET_LIVE   = os.getenv("TARGET_LIVE",   "")
+REPORT_MODE   = os.getenv("REPORT_MODE",   "profile")
+REPORT_REASON = os.getenv("REPORT_REASON", "fake")
+COOKIES_DIR   = "./cookies"
+DELAY_MIN = int(os.getenv("DELAY_MIN", "60"))
+DELAY_MAX = int(os.getenv("DELAY_MAX", "240"))
+HEADLESS  = os.getenv("HEADLESS", "1") == "1"
+
+REASON_LABELS = {
+    "fake":       ["Fake account","Impersonation","Fake","حساب مزيف","انتحال شخصية"],
+    "harassment": ["Harassment","Bullying","مضايقة","تنمّر"],
+    "hate":       ["Hate speech","Hate","خطاب كراهية"],
+    "violence":   ["Violence","Graphic content","عنف"],
+    "nudity":     ["Nudity","Sexual content","محتوى جنسي"],
+    "spam":       ["Spam","Scam","محتوى مزعج","احتيال"],
+    "drugs":      ["Drugs","Controlled substances","مخدرات"],
+    "minor":      ["Under 13","Minor safety","سلامة القاصرين"],
+}
+
+def build_driver():
+    opts = Options()
+    if HEADLESS: opts.add_argument("--headless=new")
+    opts.add_argument("--disable-blink-features=AutomationControlled")
+    opts.add_argument("--disable-notifications")
+    opts.add_argument("--no-sandbox")
+    opts.add_argument("--disable-dev-shm-usage")
+    opts.add_argument("--window-size=1366,900")
+    opts.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                      "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+    opts.add_experimental_option("excludeSwitches", ["enable-automation"])
+    opts.add_experimental_option("useAutomationExtension", False)
+    d = webdriver.Chrome(options=opts)
+    d.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+        Object.defineProperty(navigator,'webdriver',{get:()=>undefined});
+        Object.defineProperty(navigator,'plugins',{get:()=>[1,2,3,4,5]});
+        Object.defineProperty(navigator,'languages',{get:()=>['en-US','en','ar']});
+        window.chrome={runtime:{}};
+    """})
+    return d
+
+def load_cookies(driver, path):
+    driver.get("https://www.tiktok.com")
+    time.sleep(random.uniform(2, 4))
+    with open(path, "r", encoding="utf-8") as f:
+        cookies = json.load(f)
+    for c in cookies:
+        ck = {"name": c["name"], "value": c["value"],
+              "domain": c.get("domain", ".tiktok.com"), "path": c.get("path", "/")}
+        try: driver.add_cookie(ck)
+        except Exception: pass
+    driver.refresh()
+    time.sleep(random.uniform(2, 4))
+
+def is_logged_in(driver):
+    try:
+        WebDriverWait(driver, 8).until(EC.presence_of_element_located(
+            (By.CSS_SELECTOR, "[data-e2e='profile-icon'], [data-e2e='top-avatar']")))
+        return True
+    except TimeoutException: return False
+
+def safe_click(driver, elem):
+    try: elem.click()
+    except Exception: driver.execute_script("arguments[0].click();", elem)
+
+def find_by_labels(driver, labels):
+    for label in labels:
+        for xp in [f"//*[@aria-label='{label}' or @title='{label}']",
+                   f"//*[normalize-space(text())='{label}']",
+                   f"//*[contains(text(), '{label}')]"]:
+            try: return driver.find_element(By.XPATH, xp)
+            except NoSuchElementException: pass
+    return None
+
+def pick_reason_in_modal(driver):
+    labels = REASON_LABELS.get(REPORT_REASON, [REPORT_REASON])
+    time.sleep(random.uniform(1.5, 3))
+    reason = find_by_labels(driver, labels)
+    if not reason:
+        print(f"  [!] reason '{REPORT_REASON}' not found"); return False
+    safe_click(driver, reason)
+    time.sleep(random.uniform(1.5, 2.5))
+    submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next",
+                                     "إرسال","تم","إبلاغ","التالي"])
+    if submit:
+        safe_click(driver, submit)
+        time.sleep(random.uniform(1.5, 3))
+    return True
+
+def report_profile(driver):
+    driver.get(TARGET_URL)
+    time.sleep(random.uniform(3, 6))
+    menu = find_by_labels(driver, ["More","Share","More options","المزيد","مشاركة"])
+    if not menu:
+        try: menu = driver.find_element(By.CSS_SELECTOR,
+              "[data-e2e='share-icon'], [data-e2e='more-icon']")
+        except NoSuchElementException:
+            print("  [!] profile menu not found"); return False
+    safe_click(driver, menu)
+    time.sleep(random.uniform(1.5, 3))
+    btn = find_by_labels(driver, ["Report","Report account","إبلاغ","الإبلاغ عن الحساب"])
+    if not btn:
+        print("  [!] report button not found"); return False
+    safe_click(driver, btn)
+    if pick_reason_in_modal(driver):
+        print("  [OK] profile report submitted"); return True
+    return False
+
+def report_live(driver):
+    driver.get(TARGET_LIVE)
+    time.sleep(random.uniform(4, 7))
+    menu = find_by_labels(driver, ["More","More options","المزيد"])
+    if not menu:
+        try: menu = driver.find_element(By.CSS_SELECTOR,
+              "[data-e2e='live-more-btn'], [data-e2e='more-icon']")
+        except NoSuchElementException:
+            print("  [!] live menu not found"); return False
+    safe_click(driver, menu)
+    time.sleep(random.uniform(1.5, 3))
+    btn = find_by_labels(driver, ["Report","Report live","إبلاغ","الإبلاغ عن البث"])
+    if not btn:
+        print("  [!] live report button not found"); return False
+    safe_click(driver, btn)
+    if pick_reason_in_modal(driver):
+        print("  [OK] live report submitted"); return True
+    return False
+
+def run_account(driver, fname, stats):
+    load_cookies(driver, fname)
+    if not is_logged_in(driver):
+        print("  [!] session invalid — skipping"); return
+    if REPORT_MODE in ("profile","both"):
+        if report_profile(driver): stats["profile"] += 1
+        time.sleep(random.uniform(4, 8))
+    if REPORT_MODE in ("live","both"):
+        if report_live(driver): stats["live"] += 1
+
+def main():
+    if not TARGET_URL:
+        print("[x] TARGET_URL not set"); sys.exit(1)
+    if not os.path.isdir(COOKIES_DIR):
+        print(f"[x] cookies dir '{COOKIES_DIR}' missing"); sys.exit(1)
+    files = [f for f in os.listdir(COOKIES_DIR) if f.endswith(".json")]
+    if not files:
+        print("[x] no cookie files"); sys.exit(1)
+    print(f"[*] {len(files)} account(s) mode={REPORT_MODE} reason={REPORT_REASON}")
+    stats = {"profile": 0, "live": 0}
+    for i, fname in enumerate(files, 1):
+        print(f"\n[{i}/{len(files)}] {fname}")
+        d = build_driver()
+        try: run_account(d, os.path.join(COOKIES_DIR, fname), stats)
+        except Exception as e: print(f"  [x] {e}")
+        finally: d.quit()
+        if i < len(files):
+            wait = random.uniform(DELAY_MIN, DELAY_MAX)
+            print(f"  [~] sleeping {wait:.0f}s"); time.sleep(wait)
+    print(f"\n[done] profile={stats['profile']} live={stats['live']} / {len(files)}")
+
+if __name__ == "__main__":
+    main()

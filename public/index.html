@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>reporter</title>
+  <style>
+    body{font-family:system-ui;max-width:420px;margin:60px auto;
+         background:#0a0a0a;color:#eee;text-align:center;padding:20px}
+    button{padding:16px 32px;font-size:18px;background:#ff0050;color:#fff;
+           border:0;border-radius:10px;cursor:pointer;width:100%}
+    button:disabled{background:#444}
+    #msg{margin-top:20px;font-size:14px;color:#888}
+  </style>
+</head>
+<body>
+  <h1>run</h1>
+  <button id="b">trigger now</button>
+  <div id="msg"></div>
+  <script>
+    const b=document.getElementById('b'),m=document.getElementById('msg');
+    b.onclick=async()=>{b.disabled=1;m.textContent='dispatching...';
+      try{const r=await fetch('/api/trigger',{method:'POST'});
+        const j=await r.json();
+        m.textContent=j.ok?'started':'error: '+j.error;
+      }catch(e){m.textContent='network error'}
+      b.disabled=0};
+  </script>
+</body>
+</html>
