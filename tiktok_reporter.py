@@ -14,15 +14,18 @@ REPORT_REASON = os.getenv("REPORT_REASON", "fake")
 ONLY_URL      = os.getenv("ONLY_URL", "").strip()
 HEADLESS      = os.getenv("HEADLESS", "1") == "1"
 
+# Updated based on the Arabic UI screenshot
 REASON_LABELS = {
-    "fake":       ["Fake account","Impersonation","Fake","حساب مزيف","انتحال شخصية","حساب وهمي","مزيف"],
-    "harassment": ["Harassment","Bullying","مضايقة","تنمّر","تحرش"],
-    "hate":       ["Hate speech","Hate","خطاب كراهية","كراهية"],
-    "violence":   ["Violence","Graphic content","عنف"],
-    "nudity":     ["Nudity","Sexual content","محتوى جنسي","إباحي"],
-    "spam":       ["Spam","Scam","محتوى مزعج","احتيال","سبام"],
-    "drugs":      ["Drugs","Controlled substances","مخدرات"],
-    "minor":      ["Under 13","Minor safety","سلامة القاصرين"],
+    "fake":       ["التظاهر بأنك شخص آخر", "انتحال شخصية", "حساب مزيف", "Fake account", "Impersonation", "Fake"],
+    "minor":      ["قد يكون المستخدم غير المستخدم أقل من 13 عاما", "سلامة الأطفال", "Under 13", "Minor safety"],
+    "harassment": ["الكراهية والتحرش", "معلومات ملف شخصي غير لائقة", "Harassment", "Bullying", "مضايقة", "تنمّر"],
+    "hate":       ["الكراهية والتحرش", "Hate speech", "Hate", "خطاب كراهية"],
+    "violence":   ["العنف أو الإساءة", "Violence", "Graphic content", "عنف"],
+    "nudity":     ["المحتوى الجنسي", "Nudity", "Sexual content", "محتوى جنسي"],
+    "spam":       ["محتوى مضلل أو من إنتاج الذكاء الاصطناعي", "Spam", "Scam", "محتوى مزعج", "احتيال"],
+    "drugs":      ["المخدرات", "Drugs", "Controlled substances", "مخدرات"],
+    "self_harm":  ["الانتحار وإيذاء النفس", "Suicide", "Self-harm"],
+    "more":       ["المزيد من الأسباب", "More reasons"]
 }
 
 def load_targets():
@@ -96,7 +99,7 @@ def pick_reason_in_modal(driver):
     time.sleep(random.uniform(2, 4))
     
     try:
-        WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), 'Report') or contains(text(), 'إبلاغ')]")))
+        WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), 'Report') or contains(text(), 'إبلاغ') or contains(text(), 'تبلغ')]")))
     except TimeoutException:
         print("    [!] modal did not open in time")
         return False
@@ -104,19 +107,12 @@ def pick_reason_in_modal(driver):
     reason = find_by_labels(driver, labels)
     if not reason:
         print(f"    [!] reason '{REPORT_REASON}' not found")
-        # Print text inside the dialog specifically
-        try:
-            modal = driver.find_element(By.CSS_SELECTOR, "[role='dialog'], .TUXModal")
-            print("    [DEBUG MODAL TEXT]:")
-            for line in modal.text.split("\n"):
-                if line.strip(): print(f"      -> {line.strip()}")
-        except Exception as e:
-            print(f"    [DEBUG] Could not find dialog element to dump text.")
         return False
         
     safe_click(driver, reason)
     time.sleep(random.uniform(1.5, 3))
     
+    # Might need a second step in some flows
     submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next","إرسال","تم","إبلاغ","التالي"])
     if submit:
         safe_click(driver, submit)
