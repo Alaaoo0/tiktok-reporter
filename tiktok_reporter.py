@@ -12,11 +12,7 @@ TARGETS_FILE  = "targets.txt"
 COOKIES_DIR   = "./cookies"
 REPORT_REASON = os.getenv("REPORT_REASON", "fake")
 ONLY_URL      = os.getenv("ONLY_URL", "").strip()
-DELAY_MIN = int(os.getenv("DELAY_MIN", "60"))
-DELAY_MAX = int(os.getenv("DELAY_MAX", "240"))
-TARGET_DELAY_MIN = int(os.getenv("TARGET_DELAY_MIN", "8"))
-TARGET_DELAY_MAX = int(os.getenv("TARGET_DELAY_MAX", "20"))
-HEADLESS  = os.getenv("HEADLESS", "1") == "1"
+HEADLESS      = os.getenv("HEADLESS", "1") == "1"
 
 REASON_LABELS = {
     "fake":       ["Fake account","Impersonation","Fake","حساب مزيف","انتحال شخصية"],
@@ -97,37 +93,57 @@ def find_by_labels(driver, labels):
 
 def pick_reason_in_modal(driver):
     labels = REASON_LABELS.get(REPORT_REASON, [REPORT_REASON])
-    time.sleep(random.uniform(1.5, 3))
+    time.sleep(random.uniform(2, 4))
+    
+    # Wait for the modal to appear
+    try:
+        WebDriverWait(driver, 5).until(EC.presence_of_element_located((By.XPATH, "//*[contains(text(), 'Report') or contains(text(), 'إبلاغ')]")))
+    except TimeoutException:
+        print("    [!] modal did not open in time")
+        driver.save_screenshot("error_modal.png")
+        return False
+
     reason = find_by_labels(driver, labels)
     if not reason:
         print(f"    [!] reason '{REPORT_REASON}' not found")
-        print("    [DEBUG] dumping page text to see available options:")
-        try:
-            body = driver.find_element(By.TAG_NAME, "body")
-            for line in body.text.split("\n"):
-                if line.strip(): print(f"      -> {line.strip()}")
-        except Exception as e: print(f"    [DEBUG] err: {e}")
+        driver.save_screenshot("error_reason.png")
         return False
+        
     safe_click(driver, reason)
-    time.sleep(random.uniform(1.5, 2.5))
-    submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next",
-                                     "إرسال","تم","إبلاغ","التالي"])
+    time.sleep(random.uniform(1.5, 3))
+    
+    submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next","إرسال","تم","إبلاغ","التالي"])
     if submit:
         safe_click(driver, submit)
         time.sleep(random.uniform(1.5, 3))
     return True
 
 def report_profile(driver, url):
-    driver.get(url); time.sleep(random.uniform(3, 6))
-    menu = find_by_labels(driver, ["More","Share","More options","المزيد","مشاركة"])
+    driver.get(url); time.sleep(random.uniform(4, 7))
+    
+    # Try specific TikTok share button first
+    menu = None
+    try:
+        menu = driver.find_element(By.CSS_SELECTOR, "[data-e2e='share-icon'], [data-e2e='more-icon']")
+    except NoSuchElementException:
+        # Fallback to text
+        menu = find_by_labels(driver, ["Share", "More", "مشاركة", "المزيد"])
+        
     if not menu:
-        try: menu = driver.find_element(By.CSS_SELECTOR,
-              "[data-e2e='share-icon'], [data-e2e='more-icon']")
-        except NoSuchElementException:
-            print("    [!] profile menu not found"); return False
-    safe_click(driver, menu); time.sleep(random.uniform(1.5, 3))
+        print("    [!] profile menu button not found")
+        driver.save_screenshot("error_menu.png")
+        return False
+        
+    safe_click(driver, menu)
+    time.sleep(random.uniform(2, 4))
+    
+    # After clicking share, click report
     btn = find_by_labels(driver, ["Report","Report account","إبلاغ","الإبلاغ عن الحساب"])
-    if not btn: print("    [!] report button not found"); return False
+    if not btn: 
+        print("    [!] report button not found in dropdown")
+        driver.save_screenshot("error_report_btn.png")
+        return False
+        
     safe_click(driver, btn)
     return pick_reason_in_modal(driver)
 
@@ -135,13 +151,17 @@ def report_live(driver, url):
     driver.get(url); time.sleep(random.uniform(4, 7))
     menu = find_by_labels(driver, ["More","More options","المزيد"])
     if not menu:
-        try: menu = driver.find_element(By.CSS_SELECTOR,
-              "[data-e2e='live-more-btn'], [data-e2e='more-icon']")
+        try: menu = driver.find_element(By.CSS_SELECTOR, "[data-e2e='live-more-btn'], [data-e2e='more-icon']")
         except NoSuchElementException:
-            print("    [!] live menu not found"); return False
+            print("    [!] live menu not found")
+            driver.save_screenshot("error_live_menu.png")
+            return False
     safe_click(driver, menu); time.sleep(random.uniform(1.5, 3))
     btn = find_by_labels(driver, ["Report","Report live","إبلاغ","الإبلاغ عن البث"])
-    if not btn: print("    [!] live report button not found"); return False
+    if not btn: 
+        print("    [!] live report button not found")
+        driver.save_screenshot("error_live_btn.png")
+        return False
     safe_click(driver, btn)
     return pick_reason_in_modal(driver)
 
@@ -158,8 +178,7 @@ def run_account(driver, fname, targets, stats):
             else:  print("    [FAIL]")
         except Exception as e: print(f"    [ERR] {e}")
         if j < len(targets):
-            w = random.uniform(TARGET_DELAY_MIN, TARGET_DELAY_MAX)
-            print(f"    [~] next in {w:.0f}s"); time.sleep(w)
+            time.sleep(random.uniform(8, 20))
 
 def main():
     if ONLY_URL:
@@ -183,10 +202,8 @@ def main():
         except Exception as e: print(f"  [x] {e}")
         finally: d.quit()
         if i < len(files):
-            wait = random.uniform(DELAY_MIN, DELAY_MAX)
-            print(f"  [~] next account in {wait:.0f}s"); time.sleep(wait)
+            time.sleep(random.uniform(60, 240))
     print(f"\n[done] profile_ok={stats['profile']} live_ok={stats['live']}")
-    print(f"        attempted = {len(files)*len(targets)}")
 
 if __name__ == "__main__":
     main()
