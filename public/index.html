@@ -36,19 +36,17 @@
       <input id="duration" type="number" value="45" min="5" max="180">
     </div>
     <div>
-      <label>viewers</label>
-      <input id="viewers" type="number" value="3" min="1" max="7">
+      <label>total viewers</label>
+      <input id="viewers" type="number" value="50" min="1" max="100">
     </div>
   </div>
 
   <label>target country</label>
   <select id="country">
+    <option value="at">Austria (النمسا)</option>
     <option value="lb">Lebanon (this device)</option>
     <option value="sa">Saudi Arabia</option>
     <option value="ae">UAE</option>
-    <option value="eg">Egypt</option>
-    <option value="kw">Kuwait</option>
-    <option value="tr">Turkey</option>
   </select>
 
   <button id="run">start booster</button>
@@ -56,12 +54,10 @@
 
   <script>
     const COUNTRIES = {
+      at: { tz: "Europe/Vienna",  lang: "de-AT", geo: "48.2082,16.3738" },
       lb: { tz: "Asia/Beirut",    lang: "ar-LB", geo: "33.8938,35.5018" },
       sa: { tz: "Asia/Riyadh",    lang: "ar-SA", geo: "24.7136,46.6753" },
       ae: { tz: "Asia/Dubai",     lang: "ar-AE", geo: "25.2048,55.2708" },
-      eg: { tz: "Africa/Cairo",   lang: "ar-EG", geo: "30.0444,31.2357" },
-      kw: { tz: "Asia/Kuwait",    lang: "ar-KW", geo: "29.3759,47.9774" },
-      tr: { tz: "Europe/Istanbul",lang: "tr-TR", geo: "41.0082,28.9784" },
     };
 
     const b = document.getElementById('run'), m = document.getElementById('msg');
@@ -71,7 +67,6 @@
       const viewers = document.getElementById('viewers').value;
       const country = document.getElementById('country').value;
       
-      // Accepts both full and short tiktok URLs
       if (!url.includes('tiktok.com')) {
         m.className='err'; m.textContent='invalid url'; return;
       }
