@@ -100,7 +100,14 @@ def pick_reason_in_modal(driver):
     time.sleep(random.uniform(1.5, 3))
     reason = find_by_labels(driver, labels)
     if not reason:
-        print(f"    [!] reason '{REPORT_REASON}' not found"); return False
+        print(f"    [!] reason '{REPORT_REASON}' not found")
+        print("    [DEBUG] dumping page text to see available options:")
+        try:
+            body = driver.find_element(By.TAG_NAME, "body")
+            for line in body.text.split("\n"):
+                if line.strip(): print(f"      -> {line.strip()}")
+        except Exception as e: print(f"    [DEBUG] err: {e}")
+        return False
     safe_click(driver, reason)
     time.sleep(random.uniform(1.5, 2.5))
     submit = find_by_labels(driver, ["Submit","Send","Done","Report","Next",
